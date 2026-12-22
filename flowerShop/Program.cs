@@ -506,3 +506,4 @@ class Program
         hasUnsavedChanges = false;
     }
 }
+
