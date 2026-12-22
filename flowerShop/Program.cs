@@ -1,323 +1,504 @@
 ﻿using System;
+using System.Globalization;
+using System.Text;
 
 class Program
 {
-    const int MaxItems = 100;
+    const int FlowerCapacity = 100;
+    const int UserCapacity = 50;
 
-    static int[] ids = new int[MaxItems];
-    static string[] names = new string[MaxItems];
-    static string[] categories = new string[MaxItems];
-    static string[] suppliers = new string[MaxItems];
-    static decimal[] prices = new decimal[MaxItems];
-    static int[] quantities = new int[MaxItems];
+    static int[] flowerIds = new int[FlowerCapacity];
+    static string[] flowerNames = new string[FlowerCapacity];
+    static string[] flowerColors = new string[FlowerCapacity];
+    static decimal[] flowerPrices = new decimal[FlowerCapacity];
+    static int[] flowerCounts = new int[FlowerCapacity];
+    static int flowerCount = 0;
+    static int nextFlowerId = 1;
 
-    static int count = 0;
-    static int nextId = 1;
+    static int[] userIds = new int[UserCapacity];
+    static string[] logins = new string[UserCapacity];
+    static int[] hashes = new int[UserCapacity];
+    static string[] fullNames = new string[UserCapacity];
+    static string[] roles = new string[UserCapacity];
+    static bool[] userActive = new bool[UserCapacity];
+    static int userCount = 0;
+    static int nextUserId = 1;
+
+    static int currentUserIndex = -1;
 
     static void Main()
     {
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
-        Console.InputEncoding = System.Text.Encoding.UTF8;
+        Console.OutputEncoding = Encoding.UTF8;
+        Console.InputEncoding = Encoding.UTF8;
 
-        SeedData();
+        SeedDefaultAdmin();
+        SeedFlowers();
 
         while (true)
         {
-            Console.WriteLine("\n=== КВІТКОВИЙ МАГАЗИН «SHOPFLOWER» ===");
-            Console.WriteLine("1. Показати всі товари");
-            Console.WriteLine("2. Додати товар");
-            Console.WriteLine("3. Змінити товар");
-            Console.WriteLine("4. Видалити товар");
-            Console.WriteLine("5. Пошук товарів");
-            Console.WriteLine("0. Вихід");
-            Console.Write("Оберіть дію: ");
-
-            string choice = Normalize(ReadLineSafe(""));
-
-            switch (choice)
+            if (currentUserIndex == -1)
             {
-                case "1":
-                    ShowTable();
-                    break;
-                case "2":
-                    AddItem();
-                    break;
-                case "3":
-                    EditItem();
-                    break;
-                case "4":
-                    DeleteItem();
-                    break;
-                case "5":
-                    SearchAllFields();
-                    break;
-                case "0":
-                    return;
-                default:
-                    Console.WriteLine("Невідомий пункт меню.");
-                    break;
+                ShowAuthMenu();
+            }
+            else
+            {
+                ShowMainMenu();
             }
         }
     }
 
-    static string ReadLineSafe(string prompt)
+    static void SeedDefaultAdmin()
     {
-        if (prompt.Length > 0) Console.Write(prompt);
-        string line = Console.ReadLine();
-        return line == null ? "" : line;
-    }
-
-    static string Normalize(string input)
-    {
-        if (input == null) return "";
-        string result = input.Trim();
-        while (result.Contains("  "))
+        if (userCount == 0)
         {
-            result = result.Replace("  ", " ");
-        }
-        return result;
-    }
-
-    static bool LooksLikeName(string value)
-    {
-        if (value.Length < 2) return false;
-        int letterCount = 0;
-        for (int i = 0; i < value.Length; i++)
-        {
-            char c = value[i];
-            if (char.IsLetter(c))
-            {
-                letterCount++;
-            }
-            else if (c != ' ' && c != '-' && c != '\'')
-            {
-                return false;
-            }
-        }
-        return letterCount >= 2;
-    }
-
-    static string Fit(string value, int width)
-    {
-        if (value == null) value = "";
-        if (value.Length <= width) return value.PadRight(width);
-        return value.Substring(0, width - 1) + "…";
-    }
-
-    static string ReadText(string prompt, int minLength, int maxLength, bool checkNameContent)
-    {
-        while (true)
-        {
-            string value = Normalize(ReadLineSafe(prompt));
-            if (value.Length < minLength)
-            {
-                Console.WriteLine($"Треба щонайменше {minLength} символи.");
-                continue;
-            }
-            if (value.Length > maxLength)
-            {
-                Console.WriteLine($"Не більше {maxLength} символів.");
-                continue;
-            }
-            if (checkNameContent && !LooksLikeName(value))
-            {
-                Console.WriteLine("Дозволені лише літери, пробіли, дефіс (-) і апостроф ('), щонайменше 2 літери.");
-                continue;
-            }
-            return value;
+            userIds[0] = nextUserId++;
+            logins[0] = "admin";
+            hashes[0] = PasswordHash("admin1");
+            fullNames[0] = "Головний Адміністратор";
+            roles[0] = "адміністратор";
+            userActive[0] = true;
+            userCount = 1;
         }
     }
 
-    static decimal ReadDecimal(string prompt, decimal min, decimal max)
+    static void SeedFlowers()
     {
-        while (true)
+        AddFlowerInternal("Троянда", "Червона", 75.50m, 40);
+        AddFlowerInternal("Тюльпан", "Жовтий", 45.00m, 60);
+        AddFlowerInternal("Орхідея", "Біла", 320.00m, 12);
+        AddFlowerInternal("Півонія", "Рожева", 110.00m, 25);
+    }
+
+    static void AddFlowerInternal(string name, string color, decimal price, int count)
+    {
+        if (flowerCount == FlowerCapacity) return;
+        flowerIds[flowerCount] = nextFlowerId++;
+        flowerNames[flowerCount] = name;
+        flowerColors[flowerCount] = color;
+        flowerPrices[flowerCount] = price;
+        flowerCounts[flowerCount] = count;
+        flowerCount++;
+    }
+
+    static void ShowAuthMenu()
+    {
+        Console.WriteLine("\n=== КВІТКОВИЙ МАГАЗИН ===");
+        Console.WriteLine("1. Увійти");
+        Console.WriteLine("2. Зареєструватися");
+        Console.WriteLine("0. Вихід");
+        Console.Write("Ваш вибір: ");
+        string choice = Console.ReadLine();
+
+        switch (choice)
         {
-            string raw = Normalize(ReadLineSafe(prompt)).Replace(',', '.');
-            decimal val;
-            if (decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out val) && val >= min && val <= max)
-            {
-                return val;
-            }
-            Console.WriteLine($"Введіть число від {min} до {max}.");
+            case "1":
+                int idx = Login();
+                if (idx != -1)
+                {
+                    currentUserIndex = idx;
+                    Console.WriteLine($"Вхід виконано. Роль: {roles[currentUserIndex]}.");
+                }
+                break;
+            case "2":
+                Register();
+                break;
+            case "0":
+                Environment.Exit(0);
+                break;
+            default:
+                Console.WriteLine("Невідомий пункт меню.");
+                break;
         }
     }
 
-    static int ReadInt(string prompt, int min, int max)
+    static void ShowMainMenu()
     {
-        while (true)
+        bool isAdmin = IsAdmin();
+        Console.WriteLine($"\n=== МЕНЮ ({fullNames[currentUserIndex]} | {roles[currentUserIndex]}) ===");
+        Console.WriteLine("1. Перегляд каталогу квітів");
+        Console.WriteLine("2. Пошук квітів");
+        Console.WriteLine("3. Зведена таблиця");
+        if (isAdmin)
         {
-            string raw = Normalize(ReadLineSafe(prompt));
-            int val;
-            if (int.TryParse(raw, out val) && val >= min && val <= max)
-            {
-                return val;
-            }
-            Console.WriteLine($"Введіть ціле число від {min} до {max}.");
-        }
-    }
-
-    static int FindIndexById(int id)
-    {
-        for (int i = 0; i < count; i++)
-        {
-            if (ids[i] == id) return i;
-        }
-        return -1;
-    }
-
-    static void SeedData()
-    {
-        AddRecordInternal("Троянда", "Зрізані квіти", "Пилип'юк", 85.00m, 40);
-        AddRecordInternal("Букет Королівський Ексклюзивний Весняний З Композицією Троянд І Півоній", "Букети", "Петренко-Коваль", 1850.00m, 5);
-        AddRecordInternal("Тюльпан Голландський", "Зрізані квіти", "Коваль", 55.00m, 60);
-        AddRecordInternal("Орхідея Фаленопсис", "Кімнатні", "Іванчук", 520.00m, 12);
-    }
-
-    static void AddRecordInternal(string name, string category, string supplier, decimal price, int qty)
-    {
-        if (count >= MaxItems) return;
-        ids[count] = nextId++;
-        names[count] = Normalize(name);
-        categories[count] = Normalize(category);
-        suppliers[count] = Normalize(supplier);
-        prices[count] = price;
-        quantities[count] = qty;
-        count++;
-    }
-
-    static void ShowTable()
-    {
-        if (count == 0)
-        {
-            Console.WriteLine("Список товарів порожній.");
-            return;
-        }
-
-        Console.WriteLine($"\n{"ID",4} | {Fit("Назва", 24)} | {Fit("Категорія", 14)} | {Fit("Постачальник", 18)} | {"Ціна",8} | {"К-сть",5}");
-        Console.WriteLine(new string('-', 86));
-
-        for (int i = 0; i < count; i++)
-        {
-            Console.WriteLine($"{ids[i],4} | {Fit(names[i], 24)} | {Fit(categories[i], 14)} | {Fit(suppliers[i], 18)} | {prices[i],8:F2} | {quantities[i],5}");
-        }
-    }
-
-    static void AddItem()
-    {
-        if (count >= MaxItems)
-        {
-            Console.WriteLine("Довідник заповнений.");
-            return;
-        }
-
-        string name = ReadText("Назва товару: ", 2, 40, true);
-        string category = ReadText("Категорія: ", 2, 25, true);
-        string supplier = ReadText("Постачальник: ", 2, 30, true);
-        decimal price = ReadDecimal("Ціна (грн): ", 0.01m, 100000m);
-        int qty = ReadInt("Кількість: ", 0, 10000);
-
-        AddRecordInternal(name, category, supplier, price, qty);
-        Console.WriteLine("Товар додано.");
-    }
-
-    static void EditItem()
-    {
-        int id = ReadInt("Введіть ID товару для зміни: ", 1, int.MaxValue);
-        int idx = FindIndexById(id);
-        if (idx == -1)
-        {
-            Console.WriteLine("Товар з таким ID не знайдено.");
-            return;
-        }
-
-        Console.WriteLine($"Редагування: {names[idx]}");
-        names[idx] = ReadText("Нова назва: ", 2, 40, true);
-        categories[idx] = ReadText("Нова категорія: ", 2, 25, true);
-        suppliers[idx] = ReadText("Новий постачальник: ", 2, 30, true);
-        prices[idx] = ReadDecimal("Нова ціна (грн): ", 0.01m, 100000m);
-        quantities[idx] = ReadInt("Нова кількість: ", 0, 10000);
-
-        Console.WriteLine("Запис оновлено.");
-    }
-
-    static void DeleteItem()
-    {
-        int id = ReadInt("Введіть ID товару для видалення: ", 1, int.MaxValue);
-        int idx = FindIndexById(id);
-        if (idx == -1)
-        {
-            Console.WriteLine("Товар з таким ID не знайдено.");
-            return;
-        }
-
-        for (int i = idx; i < count - 1; i++)
-        {
-            ids[i] = ids[i + 1];
-            names[i] = names[i + 1];
-            categories[i] = categories[i + 1];
-            suppliers[i] = suppliers[i + 1];
-            prices[i] = prices[i + 1];
-            quantities[i] = quantities[i + 1];
-        }
-        count--;
-        Console.WriteLine("Товар видалено.");
-    }
-
-    static bool MatchesQuery(string fieldValue, string query, bool startsWithOnly)
-    {
-        if (startsWithOnly)
-        {
-            return fieldValue.StartsWith(query, StringComparison.OrdinalIgnoreCase);
-        }
-        return fieldValue.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-    }
-
-    static string AppendMatch(string current, string fieldName)
-    {
-        if (current.Length == 0) return fieldName;
-        return current + ", " + fieldName;
-    }
-
-    static void SearchAllFields()
-    {
-        string query = Normalize(ReadLineSafe("Введіть пошуковий запит: "));
-        if (query.Length == 0)
-        {
-            Console.WriteLine("Нічого шукати.");
-            return;
-        }
-
-        Console.Write("Режим пошуку (1 - будь-де в рядку, 2 - тільки з початку): ");
-        string mode = Normalize(ReadLineSafe(""));
-        bool startsWithOnly = mode == "2";
-
-        int found = 0;
-        for (int i = 0; i < count; i++)
-        {
-            string matchedIn = "";
-            if (MatchesQuery(names[i], query, startsWithOnly))
-                matchedIn = AppendMatch(matchedIn, "Назва");
-            if (MatchesQuery(categories[i], query, startsWithOnly))
-                matchedIn = AppendMatch(matchedIn, "Категорія");
-            if (MatchesQuery(suppliers[i], query, startsWithOnly))
-                matchedIn = AppendMatch(matchedIn, "Постачальник");
-
-            if (matchedIn.Length > 0)
-            {
-                Console.WriteLine($"{ids[i],4} | {Fit(names[i], 24)} | {Fit(categories[i], 14)} | {Fit(suppliers[i], 18)} | {prices[i],8:F2} | Збіг: {matchedIn}");
-                found++;
-            }
-        }
-
-        if (found == 0)
-        {
-            Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
+            Console.WriteLine("4. Додати квітку");
+            Console.WriteLine("5. Змінити квітку");
+            Console.WriteLine("6. Видалити квітку");
+            Console.WriteLine("7. Дослід кодів символів та UTF-8");
+            Console.WriteLine("8. Змінити пароль");
         }
         else
         {
-            Console.WriteLine($"\nЗнайдено записів: {found}.");
+            Console.WriteLine("4. Змінити пароль");
+        }
+        Console.WriteLine("0. Вийти з акаунта");
+        Console.Write("Ваш вибір: ");
+        string choice = Console.ReadLine();
+
+        if (!isAdmin)
+        {
+            switch (choice)
+            {
+                case "1": ViewFlowers(); break;
+                case "2": SearchFlowers(); break;
+                case "3": SummaryTable(); break;
+                case "4": ChangePassword(); break;
+                case "0": currentUserIndex = -1; break;
+                default: Console.WriteLine("Невідомий пункт меню або недостатньо прав."); break;
+            }
+        }
+        else
+        {
+            switch (choice)
+            {
+                case "1": ViewFlowers(); break;
+                case "2": SearchFlowers(); break;
+                case "3": SummaryTable(); break;
+                case "4": AddFlower(); break;
+                case "5": EditFlower(); break;
+                case "6": DeleteFlower(); break;
+                case "7": AnalyzeTextCodes(); break;
+                case "8": ChangePassword(); break;
+                case "0": currentUserIndex = -1; break;
+                default: Console.WriteLine("Невідомий пункт меню."); break;
+            }
         }
     }
+
+    static bool IsAdmin()
+    {
+        return currentUserIndex != -1 && roles[currentUserIndex] == "адміністратор";
+    }
+
+    static bool RequireAdmin()
+    {
+        if (!IsAdmin())
+        {
+            Console.WriteLine("Доступ заборонено. Потрібні права адміністратора.");
+            return false;
+        }
+        return true;
+    }
+
+    static int PasswordHash(string password)
+    {
+        int hash = 7;
+        for (int i = 0; i < password.Length; i++)
+        {
+            hash = hash * 31 + (int)password[i];
+        }
+        return hash;
+    }
+
+    static string ReadPassword(string prompt)
+    {
+        Console.Write(prompt);
+        string password = "";
+        while (true)
+        {
+            ConsoleKeyInfo key = Console.ReadKey(true);
+            if (key.Key == ConsoleKey.Enter)
+            {
+                Console.WriteLine();
+                return password;
+            }
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                if (password.Length > 0)
+                {
+                    password = password.Substring(0, password.Length - 1);
+                    Console.Write("\b \b");
+                }
+                continue;
+            }
+            password += key.KeyChar;
+            Console.Write("*");
+        }
+    }
+
+    static string ReadText(string prompt, int minLen, int maxLen)
+    {
+        while (true)
+        {
+            Console.Write(prompt);
+            string input = (Console.ReadLine() ?? "").Trim();
+            if (input.Length >= minLen && input.Length <= maxLen)
+            {
+                return input;
+            }
+            Console.WriteLine($"Введіть рядок довжиною від {minLen} до {maxLen} символів.");
+        }
+    }
+
+    static bool Register()
+    {
+        if (userCount == UserCapacity)
+        {
+            Console.WriteLine("Більше користувачів додати не можна.");
+            return false;
+        }
+
+        string login = ReadText("Логін: ", 3, 20);
+        for (int i = 0; i < userCount; i++)
+        {
+            if (logins[i].ToLower() == login.ToLower())
+            {
+                Console.WriteLine("Такий логін уже зайнятий.");
+                return false;
+            }
+        }
+
+        string password = ReadPassword("Пароль: ");
+        if (password.Length < 4)
+        {
+            Console.WriteLine("Пароль закороткий.");
+            return false;
+        }
+
+        userIds[userCount] = nextUserId;
+        logins[userCount] = login;
+        hashes[userCount] = PasswordHash(password);
+        fullNames[userCount] = ReadText("Прізвище та ім'я: ", 2, 40);
+        roles[userCount] = "користувач";
+        userActive[userCount] = true;
+        userCount++;
+        nextUserId++;
+
+        Console.WriteLine($"Користувача {login} створено.");
+        return true;
+    }
+
+    static int Login()
+    {
+        string login = ReadText("Логін: ", 1, 20);
+        string password = ReadPassword("Пароль: ");
+        int hash = PasswordHash(password);
+
+        for (int i = 0; i < userCount; i++)
+        {
+            if (logins[i].ToLower() == login.ToLower()
+                && hashes[i] == hash
+                && userActive[i])
+            {
+                return i;
+            }
+        }
+
+        Console.WriteLine("Неправильний логін або пароль.");
+        return -1;
+    }
+
+    static void ChangePassword()
+    {
+        if (currentUserIndex == -1) return;
+
+        string currentPassword = ReadPassword("Поточний пароль: ");
+        if (PasswordHash(currentPassword) != hashes[currentUserIndex])
+        {
+            Console.WriteLine("Поточний пароль неправильний.");
+            return;
+        }
+
+        string newPassword1 = ReadPassword("Новий пароль: ");
+        if (newPassword1.Length < 4)
+        {
+            Console.WriteLine("Новий пароль закороткий (мінімум 4 символи).");
+            return;
+        }
+
+        string newPassword2 = ReadPassword("Повторіть новий пароль: ");
+        if (newPassword1 != newPassword2)
+        {
+            Console.WriteLine("Нові паролі не збігаються.");
+            return;
+        }
+
+        hashes[currentUserIndex] = PasswordHash(newPassword1);
+        Console.WriteLine("Пароль успішно змінено.");
+    }
+
+    static void AnalyzeTextCodes()
+    {
+        if (!RequireAdmin()) return;
+
+        Console.Write("Введіть рядок для аналізу: ");
+        string text = Console.ReadLine() ?? "";
+
+        Console.WriteLine("\n{0,-8} | {1,-12} | {2,-10}", "Символ", "Код Unicode", "Байтів UTF-8");
+        Console.WriteLine(new string('-', 36));
+
+        int totalRunes = 0;
+        int totalBytes = 0;
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            int codePoint;
+            string display;
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                codePoint = char.ConvertToUtf32(text[i], text[i + 1]);
+                display = text.Substring(i, 2);
+                i++;
+            }
+            else
+            {
+                codePoint = (int)text[i];
+                display = text[i].ToString();
+            }
+
+            int byteCount = Encoding.UTF8.GetByteCount(display);
+            totalRunes++;
+            totalBytes += byteCount;
+            Console.WriteLine("{0,-8} | {1,-12} | {2,-10}", display, codePoint, byteCount);
+        }
+
+        Console.WriteLine(new string('-', 36));
+        Console.WriteLine($"Всього символів: {totalRunes}, у UTF-16 (Length): {text.Length}, байтів у UTF-8: {totalBytes}");
+    }
+
+    static void ViewFlowers()
+    {
+        if (currentUserIndex == -1) return;
+        Console.WriteLine("\n{0,-4} | {1,-15} | {2,-12} | {3,10} | {4,8}", "ID", "Назва", "Колір", "Ціна, грн", "К-сть");
+        Console.WriteLine(new string('-', 60));
+        for (int i = 0; i < flowerCount; i++)
+        {
+            Console.WriteLine("{0,-4} | {1,-15} | {2,-12} | {3,10:F2} | {4,8}",
+                flowerIds[i], flowerNames[i], flowerColors[i], flowerPrices[i], flowerCounts[i]);
+        }
+    }
+
+    static void SearchFlowers()
+    {
+        if (currentUserIndex == -1) return;
+        string query = ReadText("Пошук за назвою або кольором: ", 1, 30).ToLower();
+        bool found = false;
+        Console.WriteLine("\n{0,-4} | {1,-15} | {2,-12} | {3,10} | {4,8}", "ID", "Назва", "Колір", "Ціна, грн", "К-сть");
+        Console.WriteLine(new string('-', 60));
+        for (int i = 0; i < flowerCount; i++)
+        {
+            if (flowerNames[i].ToLower().Contains(query) || flowerColors[i].ToLower().Contains(query))
+            {
+                Console.WriteLine("{0,-4} | {1,-15} | {2,-12} | {3,10:F2} | {4,8}",
+                    flowerIds[i], flowerNames[i], flowerColors[i], flowerPrices[i], flowerCounts[i]);
+                found = true;
+            }
+        }
+        if (!found)
+        {
+            Console.WriteLine("Нічого не знайдено.");
+        }
+    }
+
+    static void SummaryTable()
+    {
+        if (currentUserIndex == -1) return;
+        int totalQty = 0;
+        decimal totalValue = 0m;
+        for (int i = 0; i < flowerCount; i++)
+        {
+            totalQty += flowerCounts[i];
+            totalValue += flowerPrices[i] * flowerCounts[i];
+        }
+        Console.WriteLine("\n=== ЗВЕДЕНА ТАБЛИЦЯ ===");
+        Console.WriteLine($"Кількість позицій: {flowerCount}");
+        Console.WriteLine($"Загальна кількість квітів: {totalQty}");
+        Console.WriteLine($"Загальна вартість складу: {totalValue:F2} грн");
+    }
+
+    static void AddFlower()
+    {
+        if (!RequireAdmin()) return;
+        if (flowerCount == FlowerCapacity)
+        {
+            Console.WriteLine("Склад переповнено.");
+            return;
+        }
+        string name = ReadText("Назва квітки: ", 2, 30);
+        string color = ReadText("Колір: ", 2, 20);
+        Console.Write("Ціна: ");
+        if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal price) || price <= 0)
+        {
+            Console.WriteLine("Некоректна ціна.");
+            return;
+        }
+        Console.Write("Кількість: ");
+        if (!int.TryParse(Console.ReadLine(), out int qty) || qty < 0)
+        {
+            Console.WriteLine("Некоректна кількість.");
+            return;
+        }
+        AddFlowerInternal(name, color, price, qty);
+        Console.WriteLine("Квітку додано.");
+    }
+
+    static void EditFlower()
+    {
+        if (!RequireAdmin()) return;
+        ViewFlowers();
+        Console.Write("Введіть ID квітки для зміни: ");
+        if (!int.TryParse(Console.ReadLine(), out int id)) return;
+
+        int idx = -1;
+        for (int i = 0; i < flowerCount; i++)
+        {
+            if (flowerIds[i] == id)
+            {
+                idx = i;
+                break;
+            }
+        }
+        if (idx == -1)
+        {
+            Console.WriteLine("Квітку не знайдено.");
+            return;
+        }
+
+        flowerNames[idx] = ReadText($"Нова назва ({flowerNames[idx]}): ", 2, 30);
+        flowerColors[idx] = ReadText($"Новий колір ({flowerColors[idx]}): ", 2, 20);
+        Console.Write($"Нова ціна ({flowerPrices[idx]:F2}): ");
+        if (decimal.TryParse(Console.ReadLine(), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal price) && price > 0)
+        {
+            flowerPrices[idx] = price;
+        }
+        Console.Write($"Нова кількість ({flowerCounts[idx]}): ");
+        if (int.TryParse(Console.ReadLine(), out int qty) && qty >= 0)
+        {
+            flowerCounts[idx] = qty;
+        }
+        Console.WriteLine("Дані оновлено.");
+    }
+
+    static void DeleteFlower()
+    {
+        if (!RequireAdmin()) return;
+        ViewFlowers();
+        Console.Write("Введіть ID квітки для видалення: ");
+        if (!int.TryParse(Console.ReadLine(), out int id)) return;
+
+        int idx = -1;
+        for (int i = 0; i < flowerCount; i++)
+        {
+            if (flowerIds[i] == id)
+            {
+                idx = i;
+                break;
+            }
+        }
+        if (idx == -1)
+        {
+            Console.WriteLine("Квітку не знайдено.");
+            return;
+        }
+
+        for (int i = idx; i < flowerCount - 1; i++)
+        {
+            flowerIds[i] = flowerIds[i + 1];
+            flowerNames[i] = flowerNames[i + 1];
+            flowerColors[i] = flowerColors[i + 1];
+            flowerPrices[i] = flowerPrices[i + 1];
+            flowerCounts[i] = flowerCounts[i + 1];
+        }
+        flowerCount--;
+        Console.WriteLine("Квітку видалено.");
+    }
 }
-
-

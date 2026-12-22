@@ -7,8 +7,4 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Compile Include="C:\Users\HP\Downloads\лабка13.cs" Link="лабка13.cs" />
-  </ItemGroup>
-
 </Project>
