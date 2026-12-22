@@ -107,6 +107,22 @@ class Program
             return;
         }
 
+        Console.WriteLine("Оберіть режим імпорту:");
+        Console.WriteLine("1 - Додати до наявних записів");
+        Console.WriteLine("2 - Замінити все сховище");
+        Console.Write("Ваш вибір: ");
+        string mode = Console.ReadLine();
+
+        if (mode == "2")
+        {
+            count = 0;
+        }
+        else if (mode != "1")
+        {
+            Console.WriteLine("Невірний вибір. Імпорт скасовано.");
+            return;
+        }
+
         int startIndex = 0;
         string[] firstParts = lines[0].Split(Separator[0]);
         if (firstParts.Length > 0 && !int.TryParse(firstParts[0], out _))
@@ -117,6 +133,7 @@ class Program
         int readCount = 0;
         int acceptedCount = 0;
         int rejectedCount = 0;
+        int overflowCount = 0;
         string[] errors = new string[lines.Length];
         int errorCount = 0;
 
@@ -124,6 +141,14 @@ class Program
         {
             if (string.IsNullOrWhiteSpace(lines[i])) continue;
             readCount++;
+
+            if (count >= MaxRecords)
+            {
+                overflowCount++;
+                rejectedCount++;
+                errors[errorCount++] = $"рядок {i + 1}: переповнення сховища (ліміт {MaxRecords})";
+                continue;
+            }
 
             string[] parts = lines[i].Split(Separator[0]);
             if (parts.Length != 6)
@@ -174,10 +199,27 @@ class Program
         Console.WriteLine($"Прочитано рядків: {readCount}");
         Console.WriteLine($"Прийнято: {acceptedCount}");
         Console.WriteLine($"Відкинуто: {rejectedCount}");
+        if (overflowCount > 0)
+        {
+            Console.WriteLine($"Не вмістилося через переповнення сховища: {overflowCount}");
+        }
         for (int i = 0; i < errorCount; i++)
         {
             Console.WriteLine(errors[i]);
         }
+    }
+
+    static void CsvMenu()
+    {
+        Console.WriteLine("9. Обмін даними (CSV)");
+        Console.WriteLine("1 - Експорт у CSV");
+        Console.WriteLine("2 - Імпорт з CSV");
+        Console.Write("Оберіть дію: ");
+        string choice = Console.ReadLine();
+
+        if (choice == "1") ExportCsv();
+        else if (choice == "2") ImportCsv();
+        else Console.WriteLine("Невірний вибір.");
     }
 
     static void Main()
@@ -203,14 +245,12 @@ class Program
         while (true)
         {
             Console.WriteLine("\n--- КВІТКОВИЙ МАГАЗИН ---");
-            Console.WriteLine("9 - Експорт у CSV");
-            Console.WriteLine("10 - Імпорт з CSV");
+            Console.WriteLine("9 - Експорт / Імпорт CSV");
             Console.WriteLine("0 - Вихід");
             Console.Write("Ваш вибір: ");
             string choice = Console.ReadLine();
 
-            if (choice == "9") ExportCsv();
-            else if (choice == "10") ImportCsv();
+            if (choice == "9") CsvMenu();
             else if (choice == "0") break;
         }
     }
