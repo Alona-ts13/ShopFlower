@@ -70,6 +70,116 @@ class Program
         }
     }
 
+    static void ImportCsv()
+    {
+        string path = PathTo("flowers.csv");
+        string[] lines;
+
+        try
+        {
+            lines = File.ReadAllLines(path, Encoding.UTF8);
+        }
+        catch (FileNotFoundException)
+        {
+            Console.WriteLine("Файл не знайдено.");
+            return;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.WriteLine("Вказану папку не знайдено.");
+            return;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.WriteLine("Немає прав доступу для читання файлу.");
+            return;
+        }
+        catch (IOException e)
+        {
+            Console.WriteLine($"Не вдалося прочитати файл: {e.Message}");
+            Console.WriteLine("Можливо, файл відкритий іншою програмою.");
+            return;
+        }
+
+        if (lines.Length == 0)
+        {
+            Console.WriteLine("Файл порожній.");
+            return;
+        }
+
+        int startIndex = 0;
+        string[] firstParts = lines[0].Split(Separator[0]);
+        if (firstParts.Length > 0 && !int.TryParse(firstParts[0], out _))
+        {
+            startIndex = 1;
+        }
+
+        int readCount = 0;
+        int acceptedCount = 0;
+        int rejectedCount = 0;
+        string[] errors = new string[lines.Length];
+        int errorCount = 0;
+
+        for (int i = startIndex; i < lines.Length; i++)
+        {
+            if (string.IsNullOrWhiteSpace(lines[i])) continue;
+            readCount++;
+
+            string[] parts = lines[i].Split(Separator[0]);
+            if (parts.Length != 6)
+            {
+                rejectedCount++;
+                errors[errorCount++] = $"рядок {i + 1}: полів {parts.Length} замість 6";
+                continue;
+            }
+
+            if (!int.TryParse(parts[0], out int id))
+            {
+                rejectedCount++;
+                errors[errorCount++] = $"рядок {i + 1}: «{parts[0]}» не є числом";
+                continue;
+            }
+
+            if (!DateTime.TryParseExact(parts[3], "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime orderDate))
+            {
+                rejectedCount++;
+                errors[errorCount++] = $"рядок {i + 1}: дата «{parts[3]}» не існує";
+                continue;
+            }
+
+            if (!double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double price))
+            {
+                rejectedCount++;
+                errors[errorCount++] = $"рядок {i + 1}: вартість «{parts[4]}» не є числом";
+                continue;
+            }
+
+            if (!int.TryParse(parts[5], out int statusId))
+            {
+                rejectedCount++;
+                errors[errorCount++] = $"рядок {i + 1}: статус «{parts[5]}» не є числом";
+                continue;
+            }
+
+            ids[count] = id;
+            clients[count] = parts[1];
+            products[count] = parts[2];
+            orderDates[count] = orderDate;
+            prices[count] = price;
+            statusIds[count] = statusId;
+            count++;
+            acceptedCount++;
+        }
+
+        Console.WriteLine($"Прочитано рядків: {readCount}");
+        Console.WriteLine($"Прийнято: {acceptedCount}");
+        Console.WriteLine($"Відкинуто: {rejectedCount}");
+        for (int i = 0; i < errorCount; i++)
+        {
+            Console.WriteLine(errors[i]);
+        }
+    }
+
     static void Main()
     {
         Console.OutputEncoding = Encoding.UTF8;
@@ -94,11 +204,13 @@ class Program
         {
             Console.WriteLine("\n--- КВІТКОВИЙ МАГАЗИН ---");
             Console.WriteLine("9 - Експорт у CSV");
+            Console.WriteLine("10 - Імпорт з CSV");
             Console.WriteLine("0 - Вихід");
             Console.Write("Ваш вибір: ");
             string choice = Console.ReadLine();
 
             if (choice == "9") ExportCsv();
+            else if (choice == "10") ImportCsv();
             else if (choice == "0") break;
         }
     }
