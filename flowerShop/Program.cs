@@ -206,3 +206,4 @@ class Program
         Console.WriteLine($"  Усередині методу ApplyDiscountToFirst: prices[0] = {prices[0]:F2} грн");
     }
 }
+
