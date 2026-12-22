@@ -458,3 +458,4 @@ class Program
             Console.WriteLine("Увага: виявлено розбіжність!");
     }
 }
+
